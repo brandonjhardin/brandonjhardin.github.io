@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Game Night Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Inter:wght@400;600;700;800;900&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Firebase Realtime Database (Compat v10 for zero-build GitHub Pages hosting) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <!-- Lightweight client-side QR generator for TV/Projector scanning -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-1: #0e245c;
+      --bg-2: #071336;
+      --bg-3: #030717;
+      --card-bg: rgba(15, 25, 56, 0.9);
+      --card-border: rgba(245, 196, 56, 0.34);
+      --gold: #f5c438;
+      --gold-bright: #fff0a6;
+      --gold-dark: #a67408;
+      --walnut: #47240d;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --font-slab: 'Alfa Slab One', Georgia, serif;
+      --font-display: 'Oswald', 'Arial Narrow', Impact, sans-serif;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body.holiday-mode {
+      --bg-1: #145432;
+      --bg-2: #092b19;
+      --bg-3: #03120a;
+      --card-bg: rgba(20, 42, 28, 0.92);
+      --card-border: rgba(245, 196, 56, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      background: radial-gradient(circle at top, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* Crisp Google TV D-Pad & Keyboard Focus Ring */
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 4px solid var(--gold-bright);
+      outline-offset: 3px;
+      box-shadow: 0 0 0 6px rgba(245, 196, 56, 0.35);
+    }
+
+    /* ================= SNOW OVERLAY (HOLIDAY MODE) ================= */
+    .snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+      display: none;
+    }
+    body.holiday-mode .snow-layer { display: block; }
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      color: rgba(255, 255, 255, 0.52);
+      animation: snowfall linear infinite;
+      user-select: none;
+    }
+    @keyframes snowfall {
+      0% { transform: translateY(-10px) translateX(0); opacity: 0; }
+      10% { opacity: 0.7; }
+      90% { opacity: 0.7; }
+      100% { transform: translateY(105vh) translateX(22px); opacity: 0; }
+    }
+
+    /* ================= LAYOUT ================= */
+    .page-wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 44px;
+    }
+
+    /* HEADER MARQUEE */
+    .hero-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .marquee-oval {
+      display: inline-block;
+      padding: 12px 42px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #1e429f 0%, #0d1f59 100%);
+      border: 4px solid var(--gold);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 2px 10px rgba(255, 255, 255, 0.2);
+      margin-bottom: 10px;
+    }
+    body.holiday-mode .marquee-oval {
+      background: linear-gradient(180deg, #a61c24 0%, #5c0a0f 100%);
+    }
+    .hero-title {
+      font-family: var(--font-slab);
+      font-size: clamp(1.9rem, 5vw, 3.2rem);
+      color: #fdf6e3;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 0 3px 0 #140c03, 0 0 18px rgba(245, 196, 56, 0.4);
+      line-height: 1.08;
+    }
+    .hero-subtitle {
+      font-size: clamp(0.85rem, 1.5vw, 1rem);
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* CONTROL BAR (ROOM CODE + SHARE + SYNC) */
+    .control-bar {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: rgba(7, 13, 34, 0.86);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      padding: 13px 16px;
+      margin-bottom: 22px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+    @media (max-width: 860px) {
+      .control-bar { grid-template-columns: 1fr; }
+    }
+
+    .room-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .group-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: var(--gold-bright);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .room-input {
+      width: 126px;
+      background: #020617;
+      border: 2px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.45rem;
+      letter-spacing: 5px;
+      text-align: center;
+      text-transform: uppercase;
+      border-radius: 9px;
+      padding: 4px 8px;
+    }
+    .room-input::placeholder {
+      color: rgba(245, 196, 56, 0.3);
+      letter-spacing: 2px;
+      font-size: 1rem;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* BUTTONS */
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      transition: transform 0.1s, filter 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:hover { filter: brightness(1.09); }
+    .btn-gold { background: linear-gradient(180deg, #ffd84d 0%, #eab308 100%); color: #111827; }
+    .btn-blue { background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%); color: #fff; }
+    .btn-emerald { background: linear-gradient(180deg, #16a34a 0%, #15803d 100%); color: #fff; }
+    .btn-purple { background: linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%); color: #fff; }
+    .btn-dark { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .btn-sm { padding: 7px 11px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-xs { padding: 6px 9px; font-size: 0.74rem; border-radius: 7px; }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      padding: 0 4px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-weight: 700;
+      font-size: 0.76rem;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .dot.live { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+    /* ================= GAME CARDS GRID (TV & MOBILE FRIENDLY) ================= */
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 420px) {
+      .games-grid { grid-template-columns: 1fr; }
+    }
+
+    .game-card {
+      background: var(--card-bg);
+      border: 2.5px solid var(--card-border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      position: relative;
+    }
+    .game-card:hover,
+    .game-card:focus-within {
+      transform: translateY(-4px);
+      border-color: var(--gold);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 196, 56, 0.22);
+    }
+
+    .card-main-link {
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      border-radius: 12px;
+      padding: 4px;
+      margin: -4px;
+    }
+    .game-icon {
+      width: 62px;
+      height: 62px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(245, 196, 56, 0.22) 0%, rgba(166, 116, 8, 0.28) 100%);
+      border: 2px solid rgba(245, 196, 56, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.15);
+    }
+    .game-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .game-name {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      line-height: 1.1;
+      margin-bottom: 5px;
+    }
+    .game-desc {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      line-height: 1.42;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-actions {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr 1fr;
+      gap: 7px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    @media (max-width: 440px) {
+      .card-actions { grid-template-columns: 1fr 1fr; }
+    }
+
+    .card-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* EMPTY / ONBOARDING CARD */
+    .empty-panel {
+      grid-column: 1 / -1;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px dashed rgba(245, 196, 56, 0.5);
+      border-radius: 18px;
+      padding: 28px 24px;
+      text-align: center;
+      max-width: 720px;
+      margin: 12px auto;
+    }
+    .empty-title {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      color: var(--gold-bright);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .empty-text {
+      font-size: 0.92rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+    .tag-chip {
+      display: inline-block;
+      background: rgba(245, 196, 56, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: monospace;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    /* ================= QR & INVITE MODAL ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 800;
+      background: rgba(2, 6, 23, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #0f172a;
+      border: 2.5px solid var(--gold);
+      border-radius: 18px;
+      padding: 24px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+    }
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .qr-frame {
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 14px;
+      width: fit-content;
+      margin: 14px auto;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .qr-frame svg, .qr-frame img {
+      display: block;
+      width: 220px;
+      height: 220px;
+    }
+    .modal-url {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: #93c5fd;
+      word-break: break-all;
+      margin-bottom: 14px;
+      font-family: monospace;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      border: 1.5px solid var(--gold);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      z-index: 999;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+    }
+
+    /* FOOTER */
+    .hub-footer {
+      margin-top: 30px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div id="snow-layer" class="snow-layer"></div>
+
+  <div class="page-wrap">
+    <header class="hero-header">
+      <div class="marquee-oval">
+        <h1 class="hero-title">Game Night Hub</h1>
+      </div>
+      <div class="hero-subtitle">Pick a game below to launch the TV board, host controller, or player buzzer.</div>
+    </header>
+
+    <section class="control-bar" aria-label="Room and Sharing Controls">
+      <div class="room-group">
+        <div>
+          <label class="group-label" for="room-code-input">Shared Room Code (Optional)</label>
+          <div class="action-row">
+            <input id="room-code-input" class="room-input" maxlength="4" placeholder="AUTO" autocomplete="off" />
+            <button class="btn btn-dark btn-sm" onclick="rollRoomCode()">New Code</button>
+            <button class="btn btn-dark btn-sm" onclick="clearRoomCode()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <span class="group-label">Invite Players / Open on Phone</span>
+        <div class="action-row">
+          <button class="btn btn-gold btn-sm" onclick="openQrModal()">Projector QR</button>
+          <button class="btn btn-emerald btn-sm" onclick="sendSmsInvite()">Text Link</button>
+          <button class="btn btn-blue btn-sm" onclick="shareOrCopyInvite()">Copy / Share</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="group-label">Hub Controls</span>
+        <div class="action-row">
+          <button id="refresh-btn" class="btn btn-dark btn-sm" onclick="refreshFromGitHub(true)">Refresh Games</button>
+          <button id="holiday-btn" class="btn btn-dark btn-sm" onclick="toggleHoliday()">Holiday: OFF</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="status-row">
+      <div class="status-pill">
+        <span id="sync-dot" class="dot"></span>
+        <span id="sync-status-text">Loading games...</span>
+      </div>
+      <div id="games-count-label" style="font-weight:700;color:#cbd5e1;"></div>
+    </div>
+
+    <main id="games-grid" class="games-grid" aria-live="polite"></main>
+
+    <footer class="hub-footer">
+      Automatically synced from GitHub repositories tagged <span class="tag-chip">gameshow</span> with Firebase caching.
+    </footer>
+  </div>
+
+  <!-- ================= QR MODAL ================= -->
+  <div id="qr-modal" class="modal-backdrop hidden" onclick="handleModalBackdropClick(event)">
+    <div class="modal-box">
+      <div id="qr-modal-title" class="modal-title">Scan to Join Game Night</div>
+      <p id="qr-modal-sub" style="font-size:0.86rem;color:#cbd5e1;line-height:1.45;">
+        Point your phone camera at this QR code to open the hub on your device.
+      </p>
+      <div id="qr-frame" class="qr-frame"></div>
+      <div id="qr-url-display" class="modal-url"></div>
+      <div class="action-row" style="justify-content:center;">
+        <button class="btn btn-emerald btn-sm" onclick="sendSmsInvite(activeQrUrl, activeQrLabel)">Text Link</button>
+        <button class="btn btn-blue btn-sm" onclick="copyText(activeQrUrl)">Copy Link</button>
+        <button class="btn btn-dark btn-sm" onclick="closeQrModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    /* =========================================================================
+       HUB CONFIGURATION
+       1. Any public GitHub repo under githubUser with GitHub Pages enabled
+          and the topic tag "gameshow" appears here automatically.
+       2. Start any repo's About description with an emoji (for example:
+          "🔔 Classic 1976 & Modern survey game") to set its card icon.
+       3. Optional: add manual external games inside pinnedGames if needed.
+       ========================================================================= */
+    const HUB_CONFIG = {
+      githubUser: "brandonjhardin",
+      topicTag: "gameshow",
+      cacheTtlMinutes: 60,
+      firebaseCachePath: "game_hub/repos",
+      pinnedGames: [
+        // Optional manual entries if you ever host a game outside GitHub Pages:
+        // { name: "Custom Game", url: "https://example.com", description: "Fun party game", icon: "🎲", repo: "custom" }
+      ],
+      firebaseConfig: {
+        apiKey: "AIzaSyAcqI63yBMe1i6QNn0xViqZwNm8LP1NlC4",
+        authDomain: "jeopardy-b793a.firebaseapp.com",
+        databaseURL: "https://jeopardy-b793a-default-rtdb.firebaseio.com",
+        projectId: "jeopardy-b793a",
+        storageBucket: "jeopardy-b793a.firebasestorage.app",
+        messagingSenderId: "184042624842",
+        appId: "1:184042624842:web:2f34c949182ff3aae593b3",
+        measurementId: "G-KWYYWK3581"
+      }
+    };
+
+    /* ================= STATE ================= */
+    let gamesList = [];
+    let roomCode = "";
+    let holidayMode = false;
+    let fbDb = null;
+    let fbCacheRef = null;
+    let firebaseReady = false;
+    let activeQrUrl = "";
+    let activeQrLabel = "Game Night Hub";
+
+    /* ================= UTILITIES ================= */
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function randomRoomCode() {
+      const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += letters[Math.floor(Math.random() * letters.length)];
+      return out;
+    }
+
+    function formatRepoTitle(repoName) {
+      return String(repoName || "")
+        .replace(/[-_]+/g, " ")
+        .replace(/\b\w/g, ch => ch.toUpperCase())
+        .trim();
+    }
+
+    function extractEmojiAndDesc(rawDesc, repoName) {
+      const text = String(rawDesc || "").trim();
+      const emojiMatch = text.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*(.*)$/u);
+      if (emojiMatch) {
+        return {
+          icon: emojiMatch[1],
+          description: emojiMatch[2] || "Ready to play live on TV and phones."
+        };
+      }
+      const lower = (repoName + " " + text).toLowerCase();
+      let icon = "🎮";
+      if (lower.includes("feud")) icon = "🔔";
+      else if (lower.includes("jeopardy")) icon = "🟦";
+      else if (lower.includes("wheel")) icon = "🎡";
+      else if (lower.includes("price")) icon = "🏷️";
+      else if (lower.includes("bingo")) icon = "🎱";
+      else if (lower.includes("trivia") || lower.includes("quiz")) icon = "🧠";
+      else if (lower.includes("christmas") || lower.includes("holiday")) icon = "🎄";
+      else if (lower.includes("music") || lower.includes("song") || lower.includes("tune")) icon = "🎵";
+      return {
+        icon: icon,
+        description: text || "Launch the TV board, host controller, or player buzzers."
+      };
+    }
+
+    function buildSnowflakes() {
+      let html = "";
+      for (let i = 0; i < 24; i++) {
+        const left = (i * 4.3 + (i % 3) * 1.7) % 98;
+        const dur = 6 + (i % 7) * 1.4;
+        const delay = (i % 9) * 0.85;
+        const size = 10 + (i % 4) * 4;
+        html += `<span class="snowflake" style="left:${left}%;font-size:${size}px;animation-duration:${dur}s;animation-delay:-${delay}s;">*</span>`;
+      }
+      document.getElementById("snow-layer").innerHTML = html;
+    }
+
+    function formatRelativeTime(ts) {
+      if (!ts) return "";
+      const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+      if (mins < 1) return "just now";
+      if (mins < 60) return mins + "m ago";
+      const hrs = Math.round(mins / 60);
+      if (hrs < 24) return hrs + "h ago";
+      return Math.round(hrs / 24) + "d ago";
+    }
+
+    function setSyncStatus(text, isLive) {
+      document.getElementById("sync-status-text").textContent = text;
+      document.getElementById("sync-dot").classList.toggle("live", !!isLive);
+    }
+
+    /* ================= URL & ROOM HELPERS ================= */
+    function getHubShareUrl() {
+      const base = window.location.origin + window.location.pathname;
+      const params = new URLSearchParams();
+      if (roomCode) params.set("room", roomCode);
+      if (holidayMode) params.set("theme", "christmas");
+      const qs = params.toString();
+      return qs ? (base + "?" + qs) : base;
+    }
+
+    function buildGameUrl(baseUrl, mode) {
+      try {
+        const u = new URL(baseUrl);
+        if (mode) u.searchParams.set("mode", mode);
+        if (roomCode) u.searchParams.set("room", roomCode);
+        if (holidayMode) u.searchParams.set("theme", "christmas");
+        return u.toString();
+      } catch (e) {
+        return baseUrl;
+      }
+    }
+
+    function rollRoomCode() {
+      roomCode = randomRoomCode();
+      document.getElementById("room-code-input").value = roomCode;
+      localStorage.setItem("hub_last_room", roomCode);
+      renderGames();
+      showToast("Room code set to " + roomCode);
+    }
+
+    function clearRoomCode() {
+      roomCode = "";
+      document.getElementById("room-code-input").value = "";
+      localStorage.removeItem("hub_last_room");
+      renderGames();
+      showToast("Room code cleared (games will pick their own)");
+    }
+
+    function toggleHoliday() {
+      holidayMode = !holidayMode;
+      document.body.classList.toggle("holiday-mode", holidayMode);
+      const btn = document.getElementById("holiday-btn");
+      btn.textContent = holidayMode ? "Holiday: ON" : "Holiday: OFF";
+      btn.classList.toggle("btn-emerald", holidayMode);
+      btn.classList.toggle("btn-dark", !holidayMode);
+      renderGames();
+    }
+
+    /* ================= SHARING, SMS & QR CODE ================= */
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("Link copied to clipboard!")).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("Link copied!"); } catch (e) { showToast("Copy failed"); }
+      document.body.removeChild(ta);
+    }
+
+    function sendSmsInvite(customUrl, customTitle) {
+      const targetUrl = customUrl || getHubShareUrl();
+      const label = customTitle || "Game Night Hub";
+      const roomNote = roomCode ? (" (Room Code: " + roomCode + ")") : "";
+      const body = "Join " + label + roomNote + ": " + targetUrl;
+      const isApple = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+      const sep = isApple ? "&" : "?";
+      window.location.href = "sms:" + sep + "body=" + encodeURIComponent(body);
+    }
+
+    function shareOrCopyInvite(customUrl, customTitle) {
+      const targetUrl = customUrl || getHubShareUrl();
+      const label = customTitle || "Game Night Hub";
+      const roomNote = roomCode ? (" | Room: " + roomCode) : "";
+      if (navigator.share) {
+        navigator.share({
+          title: label,
+          text: "Join " + label + roomNote,
+          url: targetUrl
+        }).catch(() => {});
+      } else {
+        copyText(targetUrl);
+      }
+    }
+
+    function openQrModal(customUrl, customTitle) {
+      activeQrUrl = customUrl || getHubShareUrl();
+      activeQrLabel = customTitle || "Game Night Hub";
+      document.getElementById("qr-modal-title").textContent = activeQrLabel;
+      document.getElementById("qr-modal-sub").textContent = roomCode
+        ? ("Scan with your phone camera to join Room " + roomCode + ".")
+        : "Scan with your phone camera to open on your device.";
+      document.getElementById("qr-url-display").textContent = activeQrUrl;
+
+      const frame = document.getElementById("qr-frame");
+      frame.innerHTML = "";
+      if (typeof qrcode !== "undefined") {
+        try {
+          const qr = qrcode(0, "M");
+          qr.addData(activeQrUrl);
+          qr.make();
+          frame.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+        } catch (e) {
+          frame.innerHTML = `<img alt="QR Code" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(activeQrUrl)}" />`;
+        }
+      } else {
+        frame.innerHTML = `<img alt="QR Code" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(activeQrUrl)}" />`;
+      }
+      document.getElementById("qr-modal").classList.remove("hidden");
+    }
+
+    function handleModalBackdropClick(ev) {
+      if (ev.target && ev.target.id === "qr-modal") closeQrModal();
+    }
+
+    function closeQrModal() {
+      document.getElementById("qr-modal").classList.add("hidden");
+    }
+
+    /* ================= FIREBASE + GITHUB AUTO-DISCOVERY ================= */
+    function initFirebase() {
+      const cfg = HUB_CONFIG.firebaseConfig;
+      if (cfg && cfg.databaseURL && typeof firebase !== "undefined") {
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(cfg);
+          fbDb = firebase.database();
+          fbCacheRef = fbDb.ref(HUB_CONFIG.firebaseCachePath);
+          firebaseReady = true;
+        } catch (err) {
+          console.warn("Firebase init error:", err);
+          firebaseReady = false;
+        }
+      }
+    }
+
+    function mergeWithPinned(fetchedGames) {
+      const combined = [];
+      const seenUrls = new Set();
+      (fetchedGames || []).forEach(g => {
+        if (!g || !g.url || seenUrls.has(g.url)) return;
+        seenUrls.add(g.url);
+        combined.push(g);
+      });
+      (HUB_CONFIG.pinnedGames || []).forEach(g => {
+        if (!g || !g.url || seenUrls.has(g.url)) return;
+        seenUrls.add(g.url);
+        combined.push(g);
+      });
+      return combined;
+    }
+
+    async function loadGames() {
+      // 1. Instant local cache paint if available
+      try {
+        const localRaw = localStorage.getItem("hub_cached_games_v1");
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (parsed && Array.isArray(parsed.games) && parsed.games.length) {
+            gamesList = mergeWithPinned(parsed.games);
+            renderGames();
+          }
+        }
+      } catch (e) {}
+
+      // 2. Check Firebase Realtime Database shared cache first (protects against GitHub API rate limits)
+      if (firebaseReady && fbCacheRef) {
+        try {
+          const snap = await fbCacheRef.once("value");
+          const val = snap.val();
+          const ttlMs = (HUB_CONFIG.cacheTtlMinutes || 60) * 60 * 1000;
+          if (val && Array.isArray(val.games) && val.games.length > 0) {
+            gamesList = mergeWithPinned(val.games);
+            try { localStorage.setItem("hub_cached_games_v1", JSON.stringify(val)); } catch (e) {}
+            renderGames();
+            const ageMs = Date.now() - (val.updatedAt || 0);
+            if (ageMs < ttlMs) {
+              setSyncStatus("Firebase Cache Active (updated " + formatRelativeTime(val.updatedAt) + ")", true);
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn("Firebase cache read skipped:", err);
+        }
+      }
+
+      // 3. Fetch fresh list from GitHub API and update Firebase cache
+      await refreshFromGitHub(false);
+    }
+
+    async function refreshFromGitHub(userTriggered) {
+      const btn = document.getElementById("refresh-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Checking..."; }
+      setSyncStatus("Checking GitHub for '" + HUB_CONFIG.topicTag + "' repos...", false);
+
+      const user = HUB_CONFIG.githubUser;
+      const tag = HUB_CONFIG.topicTag.toLowerCase();
+      const rootRepoName = (user + ".github.io").toLowerCase();
+      const apiUrl = "https://api.github.com/users/" + encodeURIComponent(user) + "/repos?per_page=100&sort=updated";
+
+      try {
+        const res = await fetch(apiUrl, {
+          headers: { "Accept": "application/vnd.github+json" }
+        });
+        if (!res.ok) {
+          throw new Error("GitHub API returned status " + res.status);
+        }
+        const repos = await res.json();
+        const discovered = [];
+
+        (repos || []).forEach(repo => {
+          if (!repo || repo.archived) return;
+          if (String(repo.name || "").toLowerCase() === rootRepoName) return;
+          const topics = Array.isArray(repo.topics) ? repo.topics.map(t => String(t).toLowerCase()) : [];
+          if (!topics.includes(tag)) return;
+
+          // Determine live GitHub Pages URL (or custom homepage)
+          let liveUrl = "";
+          if (repo.homepage && /^https?:\/\//i.test(repo.homepage.trim())) {
+            liveUrl = repo.homepage.trim();
+          } else if (repo.has_pages) {
+            liveUrl = "https://" + user + ".github.io/" + repo.name + "/";
+          } else {
+            return; // Tagged, but GitHub Pages not enabled yet
+          }
+
+          const parsedMeta = extractEmojiAndDesc(repo.description, repo.name);
+          discovered.push({
+            repo: repo.name,
+            name: formatRepoTitle(repo.name),
+            url: liveUrl,
+            icon: parsedMeta.icon,
+            description: parsedMeta.description,
+            updatedAt: repo.pushed_at || repo.updated_at || ""
+          });
+        });
+
+        // Sort alphabetically so TV remote positions stay predictable
+        discovered.sort((a, b) => a.name.localeCompare(b.name));
+
+        const payload = {
+          updatedAt: Date.now(),
+          games: discovered
+        };
+
+        gamesList = mergeWithPinned(discovered);
+        try { localStorage.setItem("hub_cached_games_v1", JSON.stringify(payload)); } catch (e) {}
+
+        if (firebaseReady && fbCacheRef) {
+          fbCacheRef.set(payload).catch(err => console.warn("Firebase cache write error:", err));
+          setSyncStatus("Synced from GitHub & Saved to Firebase (" + formatRelativeTime(payload.updatedAt) + ")", true);
+        } else {
+          setSyncStatus("Synced from GitHub (" + formatRelativeTime(payload.updatedAt) + ")", true);
+        }
+
+        renderGames();
+        if (userTriggered) {
+          showToast(discovered.length ? ("Found " + discovered.length + " game" + (discovered.length === 1 ? "" : "s") + "!") : "No repos tagged '" + tag + "' found yet.");
+        }
+      } catch (err) {
+        console.warn("GitHub fetch error:", err);
+        if (gamesList.length > 0) {
+          setSyncStatus("Using Cached Game List (GitHub temporarily busy)", true);
+          if (userTriggered) showToast("GitHub rate limit reached; showing cached games.");
+        } else {
+          setSyncStatus("Could not reach GitHub API (" + err.message + ")", false);
+          renderGames();
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Refresh Games"; }
+      }
+    }
+
+    /* ================= RENDERING ================= */
+    function renderGames() {
+      const grid = document.getElementById("games-grid");
+      const countEl = document.getElementById("games-count-label");
+
+      if (!gamesList.length) {
+        countEl.textContent = "0 Games Found";
+        grid.innerHTML = `
+          <div class="empty-panel">
+            <div class="empty-title">No Tagged Games Found Yet</div>
+            <p class="empty-text">
+              Open your Family Feud or Jeopardy repository on GitHub, click the gear icon next to <strong>About</strong>, add the topic tag <span class="tag-chip">${escapeHtml(HUB_CONFIG.topicTag)}</span>, and save. Make sure GitHub Pages is turned on for that repository, then click <strong>Refresh Games</strong> below.
+            </p>
+            <p class="empty-text" style="font-size:0.84rem;color:#94a3b8;">
+              Tip: Start a repository's About description with an emoji (like <strong>🔔 Classic &amp; Modern Family Feud</strong>) to set its card icon automatically.
+            </p>
+            <button class="btn btn-gold" onclick="refreshFromGitHub(true)">Refresh Games Now</button>
+          </div>`;
+        return;
+      }
+
+      countEl.textContent = gamesList.length + (gamesList.length === 1 ? " Game Available" : " Games Available");
+
+      grid.innerHTML = gamesList.map((g, idx) => {
+        const hubUrl = buildGameUrl(g.url, "");
+        const boardUrl = buildGameUrl(g.url, "board");
+        const hostUrl = buildGameUrl(g.url, "host");
+        const buzzerUrl = buildGameUrl(g.url, "buzzer");
+        const safeName = escapeHtml(g.name);
+        const safeDesc = escapeHtml(g.description);
+        const safeIcon = escapeHtml(g.icon || "🎮");
+
+        return `
+          <article class="game-card">
+            <a class="card-main-link" href="${escapeHtml(hubUrl)}">
+              <div class="game-icon" aria-hidden="true">${safeIcon}</div>
+              <div class="game-info">
+                <h2 class="game-name">${safeName}</h2>
+                <p class="game-desc">${safeDesc}</p>
+              </div>
+            </a>
+
+            <div class="card-actions">
+              <a class="btn btn-gold btn-xs" href="${escapeHtml(boardUrl)}">TV Board</a>
+              <a class="btn btn-emerald btn-xs" href="${escapeHtml(hostUrl)}">Host</a>
+              <a class="btn btn-purple btn-xs" href="${escapeHtml(buzzerUrl)}">Buzzer</a>
+              <button class="btn btn-dark btn-xs" onclick="openQrForGame(${idx})">QR</button>
+            </div>
+
+            <div class="card-meta-row">
+              <span>${escapeHtml(g.repo || "Pinned")}</span>
+              <span>${roomCode ? ("Room " + escapeHtml(roomCode)) : "Auto Room"}</span>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    function openQrForGame(idx) {
+      const g = gamesList[idx];
+      if (!g) return;
+      openQrModal(buildGameUrl(g.url, ""), g.name);
+    }
+
+    /* ================= BOOT ================= */
+    (function boot() {
+      buildSnowflakes();
+      initFirebase();
+
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get("room");
+      const urlTheme = params.get("theme");
+      const savedRoom = localStorage.getItem("hub_last_room");
+
+      if (urlRoom) {
+        roomCode = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      } else if (savedRoom) {
+        roomCode = savedRoom.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      }
+
+      if (urlTheme === "christmas") {
+        holidayMode = true;
+        document.body.classList.add("holiday-mode");
+        const btn = document.getElementById("holiday-btn");
+        btn.textContent = "Holiday: ON";
+        btn.classList.add("btn-emerald");
+        btn.classList.remove("btn-dark");
+      }
+
+      const input = document.getElementById("room-code-input");
+      input.value = roomCode;
+      input.addEventListener("input", (e) => {
+        roomCode = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+        e.target.value = roomCode;
+        if (roomCode) localStorage.setItem("hub_last_room", roomCode);
+        else localStorage.removeItem("hub_last_room");
+        renderGames();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeQrModal();
+      });
+
+      loadGames();
+    })();
+  </script>
+</body>
+</html>
