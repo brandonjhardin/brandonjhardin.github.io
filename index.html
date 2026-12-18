@@ -855,7 +855,7 @@
       const user = HUB_CONFIG.githubUser;
       const tag = HUB_CONFIG.topicTag.toLowerCase();
          const rootRepoName = (user + ".github.io").toLowerCase();
-      const apiUrl = "https://github.com" + encodeURIComponent(user) + "/repos?per_page=100&sort=updated";
+      const apiUrl = "https://api.github.com/users/" + encodeURIComponent(user) + "/repos?per_page=100&sort=updated";
 
       const pat = localStorage.getItem("github_pat");
       const reqHeaders = { "Accept": "application/vnd.github+json" };
