@@ -90,7 +90,16 @@
       max-width: 1180px;
       margin: 0 auto;
       padding: 24px 20px 44px;
+      display: flex;
+      flex-direction: column;
     }
+
+    /* Keep visual order top-to-bottom while letting #games-grid precede .control-bar in DOM order */
+    .hero-header { order: 1; }
+    .control-bar { order: 2; }
+    .status-row { order: 3; }
+    .games-grid { order: 4; }
+    .hub-footer { order: 5; }
 
     /* HEADER MARQUEE */
     .hero-header {
@@ -156,8 +165,10 @@
       display: block;
       margin-bottom: 4px;
     }
+    .room-code-btn,
     .room-input {
       width: 126px;
+      height: 40px;
       background: #020617;
       border: 2px solid var(--gold);
       color: var(--gold-bright);
@@ -168,7 +179,22 @@
       text-align: center;
       text-transform: uppercase;
       border-radius: 9px;
-      padding: 4px 8px;
+      padding: 4px 8px 4px 13px;
+      line-height: 1.1;
+    }
+    .room-code-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .room-code-btn:hover { filter: brightness(1.12); }
+    .room-code-btn:active { transform: scale(0.97); }
+    .room-code-btn.is-empty {
+      color: rgba(245, 196, 56, 0.45);
+      letter-spacing: 2px;
+      padding: 4px 8px 4px 10px;
+      font-size: 1rem;
     }
     .room-input::placeholder {
       color: rgba(245, 196, 56, 0.3);
@@ -462,36 +488,6 @@
       <div class="hero-subtitle">Pick a game below to launch the TV board, host controller, or player buzzer.</div>
     </header>
 
-    <section class="control-bar" aria-label="Room and Sharing Controls">
-      <div class="room-group">
-        <div>
-          <label class="group-label" for="room-code-input">Shared Room Code (Optional)</label>
-          <div class="action-row">
-            <input id="room-code-input" class="room-input" maxlength="4" placeholder="AUTO" autocomplete="off" />
-            <button class="btn btn-dark btn-sm" onclick="rollRoomCode()">New Code</button>
-            <button class="btn btn-dark btn-sm" onclick="clearRoomCode()">Clear</button>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <span class="group-label">Invite Players / Open on Phone</span>
-        <div class="action-row">
-          <button class="btn btn-gold btn-sm" onclick="openQrModal()">Projector QR</button>
-          <button class="btn btn-emerald btn-sm" onclick="sendSmsInvite()">Text Link</button>
-          <button class="btn btn-blue btn-sm" onclick="shareOrCopyInvite()">Copy / Share</button>
-        </div>
-      </div>
-
-      <div>
-        <span class="group-label">Hub Controls</span>
-        <div class="action-row">
-          <button id="refresh-btn" class="btn btn-dark btn-sm" onclick="refreshFromGitHub(true)">Refresh Games</button>
-          <button id="holiday-btn" class="btn btn-dark btn-sm" onclick="toggleHoliday()">Holiday: OFF</button>
-        </div>
-      </div>
-    </section>
-
     <div class="status-row">
       <div class="status-pill">
         <span id="sync-dot" class="dot"></span>
@@ -501,6 +497,52 @@
     </div>
 
     <main id="games-grid" class="games-grid" aria-live="polite"></main>
+
+    <!-- Placed after #games-grid in DOM so TV initial focus lands on games, while CSS order keeps it at the top visually -->
+    <section class="control-bar" aria-label="Room and Sharing Controls">
+      <div class="room-group">
+        <div>
+          <label class="group-label" for="room-code-btn">Shared Room Code (Optional)</label>
+          <div class="action-row">
+            <button id="room-code-btn" type="button" class="room-code-btn is-empty" title="Click to edit room code" aria-label="Edit shared room code" onclick="openRoomEditor()">AUTO</button>
+            <input
+              id="room-code-input"
+              class="room-input hidden"
+              type="text"
+              inputmode="text"
+              maxlength="4"
+              placeholder="AUTO"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              enterkeyhint="done"
+              disabled
+              tabindex="-1"
+            />
+            <button type="button" class="btn btn-dark btn-sm" onclick="rollRoomCode()">New Code</button>
+            <button type="button" class="btn btn-dark btn-sm" onclick="clearRoomCode()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <span class="group-label">Invite Players / Open on Phone</span>
+        <div class="action-row">
+          <button type="button" class="btn btn-gold btn-sm" onclick="openQrModal('', '', this)">Projector QR</button>
+          <button type="button" class="btn btn-emerald btn-sm" onclick="sendSmsInvite()">Text Link</button>
+          <button type="button" class="btn btn-blue btn-sm" onclick="shareOrCopyInvite()">Copy / Share</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="group-label">Hub Controls</span>
+        <div class="action-row">
+          <button id="refresh-btn" type="button" class="btn btn-dark btn-sm" onclick="refreshFromGitHub(true)">Refresh Games</button>
+          <button id="holiday-btn" type="button" class="btn btn-dark btn-sm" onclick="toggleHoliday()">Holiday: OFF</button>
+        </div>
+      </div>
+    </section>
 
     <footer class="hub-footer">
       Automatically synced from GitHub repositories tagged <span class="tag-chip">gameshow</span> with Firebase caching.
@@ -517,9 +559,9 @@
       <div id="qr-frame" class="qr-frame"></div>
       <div id="qr-url-display" class="modal-url"></div>
       <div class="action-row" style="justify-content:center;">
-        <button class="btn btn-emerald btn-sm" onclick="sendSmsInvite(activeQrUrl, activeQrLabel)">Text Link</button>
-        <button class="btn btn-blue btn-sm" onclick="copyText(activeQrUrl)">Copy Link</button>
-        <button class="btn btn-dark btn-sm" onclick="closeQrModal()">Close</button>
+        <button type="button" class="btn btn-emerald btn-sm" onclick="sendSmsInvite(activeQrUrl, activeQrLabel)">Text Link</button>
+        <button type="button" class="btn btn-blue btn-sm" onclick="copyText(activeQrUrl)">Copy Link</button>
+        <button id="qr-close-btn" type="button" class="btn btn-dark btn-sm" onclick="closeQrModal()">Close</button>
       </div>
     </div>
   </div>
@@ -565,6 +607,12 @@
     let firebaseReady = false;
     let activeQrUrl = "";
     let activeQrLabel = "Game Night Hub";
+    let isEditingRoomCode = false;
+    let needsInitialFocus = true;
+    let wasHidden = false;
+    let lastUserNavTime = 0;
+    let lastQrTrigger = null;
+    let focusTimers = [];
 
     /* ================= UTILITIES ================= */
     function escapeHtml(str) {
@@ -650,6 +698,114 @@
       document.getElementById("sync-dot").classList.toggle("live", !!isLive);
     }
 
+    /* ================= TV FOCUS HELPERS ================= */
+    function clearFocusTimers() {
+      focusTimers.forEach(t => clearTimeout(t));
+      focusTimers = [];
+    }
+
+    function getDefaultHubTarget() {
+      return (
+        document.querySelector("#games-grid .game-card .card-actions .btn-gold") ||
+        document.querySelector("#games-grid .game-card .card-main-link") ||
+        document.querySelector("#games-grid .empty-panel button") ||
+        document.getElementById("refresh-btn")
+      );
+    }
+
+    function focusHubDefault(forceReset) {
+      const modal = document.getElementById("qr-modal");
+      if (modal && !modal.classList.contains("hidden")) return false;
+      if (isEditingRoomCode && !forceReset) return false;
+
+      if (forceReset) {
+        closeRoomEditor(false);
+        const input = document.getElementById("room-code-input");
+        if (input) {
+          input.blur();
+          input.classList.add("hidden");
+          input.disabled = true;
+          input.tabIndex = -1;
+        }
+        const active = document.activeElement;
+        if (active && active.tagName === "INPUT") active.blur();
+      }
+
+      const target = getDefaultHubTarget();
+      if (!target) return false;
+      try {
+        target.focus({ preventScroll: true });
+      } catch (e) {
+        target.focus();
+      }
+      return document.activeElement === target;
+    }
+
+    function scheduleHubFocus(forceReset) {
+      clearFocusTimers();
+      const scheduledAt = Date.now();
+      [80, 260].forEach((delay, idx) => {
+        const t = setTimeout(() => {
+          if (idx > 0 && lastUserNavTime > scheduledAt) return;
+          const modal = document.getElementById("qr-modal");
+          if (modal && !modal.classList.contains("hidden")) return;
+          if (isEditingRoomCode && !forceReset) return;
+          if (idx > 0 && document.activeElement && document.activeElement.closest && document.activeElement.closest("#games-grid")) {
+            return;
+          }
+          const focused = focusHubDefault(forceReset && idx === 0);
+          if (focused && document.querySelector("#games-grid .game-card")) {
+            needsInitialFocus = false;
+          }
+        }, delay);
+        focusTimers.push(t);
+      });
+    }
+
+    function resetHubViewForReturn() {
+      lastUserNavTime = 0;
+      const modal = document.getElementById("qr-modal");
+      if (modal && !modal.classList.contains("hidden")) return;
+      needsInitialFocus = true;
+      closeRoomEditor(false);
+      const input = document.getElementById("room-code-input");
+      if (input) {
+        input.blur();
+        input.classList.add("hidden");
+        input.disabled = true;
+        input.tabIndex = -1;
+      }
+      scheduleHubFocus(true);
+    }
+
+    function getFocusMeta() {
+      const el = document.activeElement;
+      if (!el || !el.closest) return null;
+      const card = el.closest("#games-grid .game-card");
+      if (!card) return null;
+      return {
+        repo: card.getAttribute("data-repo") || "",
+        action: el.getAttribute("data-action") || "board"
+      };
+    }
+
+    function restoreFocusFromMeta(meta) {
+      if (!meta || !meta.repo) return false;
+      const cards = document.querySelectorAll("#games-grid .game-card");
+      for (let i = 0; i < cards.length; i++) {
+        if ((cards[i].getAttribute("data-repo") || "") === meta.repo) {
+          const target =
+            cards[i].querySelector(`[data-action="${meta.action}"]`) ||
+            cards[i].querySelector('[data-action="board"]');
+          if (target) {
+            try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     /* ================= URL & ROOM HELPERS ================= */
     function getHubShareUrl() {
       const base = window.location.origin + window.location.pathname;
@@ -672,18 +828,73 @@
       }
     }
 
+    function syncRoomCodeDisplay() {
+      const btn = document.getElementById("room-code-btn");
+      const input = document.getElementById("room-code-input");
+      if (input && input.value !== roomCode) input.value = roomCode;
+      if (btn) {
+        if (roomCode) {
+          btn.textContent = roomCode;
+          btn.classList.remove("is-empty");
+        } else {
+          btn.textContent = "AUTO";
+          btn.classList.add("is-empty");
+        }
+      }
+    }
+
+    function openRoomEditor() {
+      const btn = document.getElementById("room-code-btn");
+      const input = document.getElementById("room-code-input");
+      if (!btn || !input) return;
+      clearFocusTimers();
+      isEditingRoomCode = true;
+      needsInitialFocus = false;
+      input.value = roomCode;
+      btn.classList.add("hidden");
+      input.classList.remove("hidden");
+      input.disabled = false;
+      input.tabIndex = 0;
+      input.focus();
+      setTimeout(() => {
+        if (isEditingRoomCode) {
+          try { input.select(); } catch (e) {}
+        }
+      }, 10);
+    }
+
+    function closeRoomEditor(restoreBtnFocus) {
+      const btn = document.getElementById("room-code-btn");
+      const input = document.getElementById("room-code-input");
+      if (!btn || !input) return;
+      if (!isEditingRoomCode && input.classList.contains("hidden") && input.disabled) return;
+      isEditingRoomCode = false;
+      roomCode = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      if (roomCode) localStorage.setItem("hub_last_room", roomCode);
+      else localStorage.removeItem("hub_last_room");
+      syncRoomCodeDisplay();
+      input.blur();
+      input.classList.add("hidden");
+      input.disabled = true;
+      input.tabIndex = -1;
+      btn.classList.remove("hidden");
+      if (restoreBtnFocus) {
+        try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); }
+      }
+    }
+
     function rollRoomCode() {
       roomCode = randomRoomCode();
-      document.getElementById("room-code-input").value = roomCode;
       localStorage.setItem("hub_last_room", roomCode);
+      syncRoomCodeDisplay();
       renderGames();
       showToast("Room code set to " + roomCode);
     }
 
     function clearRoomCode() {
       roomCode = "";
-      document.getElementById("room-code-input").value = "";
       localStorage.removeItem("hub_last_room");
+      syncRoomCodeDisplay();
       renderGames();
       showToast("Room code cleared (games will pick their own)");
     }
@@ -743,7 +954,8 @@
       }
     }
 
-    function openQrModal(customUrl, customTitle) {
+    function openQrModal(customUrl, customTitle, triggerEl) {
+      lastQrTrigger = triggerEl || document.activeElement;
       activeQrUrl = customUrl || getHubShareUrl();
       activeQrLabel = customTitle || "Game Night Hub";
       document.getElementById("qr-modal-title").textContent = activeQrLabel;
@@ -767,6 +979,12 @@
         frame.innerHTML = `<img alt="QR Code" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(activeQrUrl)}" />`;
       }
       document.getElementById("qr-modal").classList.remove("hidden");
+      const closeBtn = document.getElementById("qr-close-btn");
+      if (closeBtn) {
+        setTimeout(() => {
+          try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); }
+        }, 30);
+      }
     }
 
     function handleModalBackdropClick(ev) {
@@ -774,7 +992,15 @@
     }
 
     function closeQrModal() {
-      document.getElementById("qr-modal").classList.add("hidden");
+      const modal = document.getElementById("qr-modal");
+      if (modal.classList.contains("hidden")) return;
+      modal.classList.add("hidden");
+      if (lastQrTrigger && lastQrTrigger.isConnected) {
+        try { lastQrTrigger.focus({ preventScroll: true }); } catch (e) { lastQrTrigger.focus(); }
+      } else {
+        focusHubDefault(false);
+      }
+      lastQrTrigger = null;
     }
 
     /* ================= FIREBASE + GITHUB AUTO-DISCOVERY ================= */
@@ -934,10 +1160,12 @@
     function renderGames() {
       const grid = document.getElementById("games-grid");
       const countEl = document.getElementById("games-count-label");
+      const prevFocus = getFocusMeta();
 
+      let newHtml = "";
       if (!gamesList.length) {
         countEl.textContent = "0 Games Found";
-        grid.innerHTML = `
+        newHtml = `
           <div class="empty-panel">
             <div class="empty-title">No Tagged Games Found Yet</div>
             <p class="empty-text">
@@ -946,51 +1174,61 @@
             <p class="empty-text" style="font-size:0.84rem;color:#94a3b8;">
               Tip: Start a repository's About description with an emoji (like <strong>🔔 Classic &amp; Modern Family Feud</strong>) to set its card icon automatically.
             </p>
-            <button class="btn btn-gold" onclick="refreshFromGitHub(true)">Refresh Games Now</button>
+            <button type="button" class="btn btn-gold" onclick="refreshFromGitHub(true)">Refresh Games Now</button>
           </div>`;
-        return;
+      } else {
+        countEl.textContent = gamesList.length + (gamesList.length === 1 ? " Game Available" : " Games Available");
+        newHtml = gamesList.map((g, idx) => {
+          const hubUrl = buildGameUrl(g.url, "");
+          const boardUrl = buildGameUrl(g.url, "board");
+          const hostUrl = buildGameUrl(g.url, "host");
+          const buzzerUrl = buildGameUrl(g.url, "buzzer");
+          const safeName = escapeHtml(g.name);
+          const safeDesc = escapeHtml(g.description);
+          const safeIcon = escapeHtml(g.icon || "🎮");
+          const safeKey = escapeHtml(g.repo || g.url);
+
+          return `
+            <article class="game-card" data-repo="${safeKey}">
+              <a class="card-main-link" data-action="main" href="${escapeHtml(hubUrl)}">
+                <div class="game-icon" aria-hidden="true">${safeIcon}</div>
+                <div class="game-info">
+                  <h2 class="game-name">${safeName}</h2>
+                  <p class="game-desc">${safeDesc}</p>
+                </div>
+              </a>
+
+              <div class="card-actions">
+                <a class="btn btn-gold btn-xs" data-action="board" href="${escapeHtml(boardUrl)}">TV Board</a>
+                <a class="btn btn-emerald btn-xs" data-action="host" href="${escapeHtml(hostUrl)}">Host</a>
+                <a class="btn btn-purple btn-xs" data-action="buzzer" href="${escapeHtml(buzzerUrl)}">Buzzer</a>
+                <button type="button" class="btn btn-dark btn-xs" data-action="qr" onclick="openQrForGame(${idx}, this)">QR</button>
+              </div>
+
+              <div class="card-meta-row">
+                <span>${escapeHtml(g.repo || "Pinned")}</span>
+                <span>${roomCode ? ("Room " + escapeHtml(roomCode)) : "Auto Room"}</span>
+              </div>
+            </article>`;
+        }).join("");
       }
 
-      countEl.textContent = gamesList.length + (gamesList.length === 1 ? " Game Available" : " Games Available");
+      if (grid.dataset.lastHtml !== newHtml) {
+        grid.innerHTML = newHtml;
+        grid.dataset.lastHtml = newHtml;
+      }
 
-      grid.innerHTML = gamesList.map((g, idx) => {
-        const hubUrl = buildGameUrl(g.url, "");
-        const boardUrl = buildGameUrl(g.url, "board");
-        const hostUrl = buildGameUrl(g.url, "host");
-        const buzzerUrl = buildGameUrl(g.url, "buzzer");
-        const safeName = escapeHtml(g.name);
-        const safeDesc = escapeHtml(g.description);
-        const safeIcon = escapeHtml(g.icon || "🎮");
-
-        return `
-          <article class="game-card">
-            <a class="card-main-link" href="${escapeHtml(hubUrl)}">
-              <div class="game-icon" aria-hidden="true">${safeIcon}</div>
-              <div class="game-info">
-                <h2 class="game-name">${safeName}</h2>
-                <p class="game-desc">${safeDesc}</p>
-              </div>
-            </a>
-
-            <div class="card-actions">
-              <a class="btn btn-gold btn-xs" href="${escapeHtml(boardUrl)}">TV Board</a>
-              <a class="btn btn-emerald btn-xs" href="${escapeHtml(hostUrl)}">Host</a>
-              <a class="btn btn-purple btn-xs" href="${escapeHtml(buzzerUrl)}">Buzzer</a>
-              <button class="btn btn-dark btn-xs" onclick="openQrForGame(${idx})">QR</button>
-            </div>
-
-            <div class="card-meta-row">
-              <span>${escapeHtml(g.repo || "Pinned")}</span>
-              <span>${roomCode ? ("Room " + escapeHtml(roomCode)) : "Auto Room"}</span>
-            </div>
-          </article>`;
-      }).join("");
+      if (prevFocus && !isEditingRoomCode) {
+        restoreFocusFromMeta(prevFocus);
+      } else if (needsInitialFocus && !isEditingRoomCode) {
+        scheduleHubFocus(false);
+      }
     }
 
-    function openQrForGame(idx) {
+    function openQrForGame(idx, triggerEl) {
       const g = gamesList[idx];
       if (!g) return;
-      openQrModal(buildGameUrl(g.url, ""), g.name);
+      openQrModal(buildGameUrl(g.url, ""), g.name, triggerEl);
     }
 
     /* ================= BOOT ================= */
@@ -1018,20 +1256,57 @@
         btn.classList.remove("btn-dark");
       }
 
+      syncRoomCodeDisplay();
+
       const input = document.getElementById("room-code-input");
-      input.value = roomCode;
       input.addEventListener("input", (e) => {
         roomCode = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
         e.target.value = roomCode;
         if (roomCode) localStorage.setItem("hub_last_room", roomCode);
         else localStorage.removeItem("hub_last_room");
+        syncRoomCodeDisplay();
         renderGames();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          closeRoomEditor(true);
+        }
+      });
+      input.addEventListener("blur", () => {
+        closeRoomEditor(false);
       });
 
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeQrModal();
+        if (e.key === "Escape") {
+          const modal = document.getElementById("qr-modal");
+          if (modal && !modal.classList.contains("hidden")) {
+            closeQrModal();
+            return;
+          }
+        }
+        if (!isEditingRoomCode && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " "].includes(e.key)) {
+          lastUserNavTime = Date.now();
+        }
+      });
+      document.addEventListener("pointerdown", () => {
+        lastUserNavTime = Date.now();
       });
 
+      // Runs on initial load and when exiting a game back to the hub via Back / bfcache
+      window.addEventListener("pageshow", () => {
+        resetHubViewForReturn();
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          wasHidden = true;
+        } else if (document.visibilityState === "visible" && wasHidden) {
+          wasHidden = false;
+          resetHubViewForReturn();
+        }
+      });
+
+      needsInitialFocus = true;
       loadGames();
     })();
   </script>
