@@ -854,13 +854,20 @@
 
       const user = HUB_CONFIG.githubUser;
       const tag = HUB_CONFIG.topicTag.toLowerCase();
-      const rootRepoName = (user + ".github.io").toLowerCase();
-      const apiUrl = "https://api.github.com/users/" + encodeURIComponent(user) + "/repos?per_page=100&sort=updated";
+         const rootRepoName = (user + ".github.io").toLowerCase();
+      const apiUrl = "https://github.com" + encodeURIComponent(user) + "/repos?per_page=100&sort=updated";
+
+      const pat = localStorage.getItem("github_pat");
+      const reqHeaders = { "Accept": "application/vnd.github+json" };
+      if (pat) {
+        reqHeaders["Authorization"] = "Bearer " + pat;
+      }
 
       try {
         const res = await fetch(apiUrl, {
-          headers: { "Accept": "application/vnd.github+json" }
+          headers: reqHeaders
         });
+
         if (!res.ok) {
           throw new Error("GitHub API returned status " + res.status);
         }
@@ -957,7 +964,7 @@
         const hubUrl = buildGameUrl(g.url, "");
         const boardUrl = buildGameUrl(g.url, "board");
         const hostUrl = buildGameUrl(g.url, "host");
-        const PlayerUrl = buildGameUrl(g.url, "player");
+        const playerUrl = buildGameUrl(g.url, "player");
         const safeName = escapeHtml(g.name);
         const safeDesc = escapeHtml(g.description);
         const safeIcon = escapeHtml(g.icon || "🎮");
